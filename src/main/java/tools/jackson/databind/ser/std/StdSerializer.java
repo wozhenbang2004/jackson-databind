@@ -16,6 +16,7 @@ import tools.jackson.databind.*;
 import tools.jackson.databind.annotation.JacksonStdImpl;
 import tools.jackson.databind.introspect.AnnotatedMember;
 import tools.jackson.databind.jsonFormatVisitors.*;
+import tools.jackson.databind.jsontype.TypeSerializer;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.databind.ser.FilterProvider;
@@ -457,6 +458,31 @@ public abstract class StdSerializer<T>
      */
     protected boolean isDefaultSerializer(ValueSerializer<?> serializer) {
         return ClassUtil.isJacksonStdImpl(serializer);
+    }
+
+    /**
+     * A type id for an enclosing object must survive delegation to a serializer
+     * that would normally omit type information (for example, for a String).
+     *
+     * @since 3.4
+     */
+    protected interface TypeSerializerForSurrogate {
+        void serializeValue(Object value, JsonGenerator gen, SerializationContext ctxt,
+                ValueSerializer<Object> ser);
+    }
+
+    // [databind#6691]: Only the delegate knows the actual value after dereferencing
+    // or conversion. Give the enclosing type serializer a chance to handle it.
+    static void _serializeTypedValue(Object value, JsonGenerator gen, SerializationContext ctxt,
+            TypeSerializer typeSer, ValueSerializer<Object> ser)
+    {
+        if (typeSer instanceof TypeSerializerForSurrogate surrogate) {
+            surrogate.serializeValue(value, gen, ctxt, ser);
+        } else if (value == null) {
+            ctxt.defaultSerializeNullValue(gen);
+        } else {
+            ser.serializeWithType(value, gen, ctxt, typeSer);
+        }
     }
 
     protected final static boolean _neitherNull(Object a, Object b) {

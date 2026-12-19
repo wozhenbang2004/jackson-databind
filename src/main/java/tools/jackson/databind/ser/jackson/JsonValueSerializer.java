@@ -958,8 +958,8 @@ public class JsonValueSerializer
      * override Object to use for type id (logical type) even when asking serialization
      * of something else (delegate type)
      */
-    static class TypeSerializerRerouter
-        extends TypeSerializer
+    class TypeSerializerRerouter
+        extends TypeSerializer implements TypeSerializerForSurrogate
     {
         protected final TypeSerializer _typeSerializer;
         protected final Object _forObject;
@@ -967,6 +967,24 @@ public class JsonValueSerializer
         public TypeSerializerRerouter(TypeSerializer ts, Object ob) {
             _typeSerializer = ts;
             _forObject = ob;
+        }
+
+        @Override
+        public void serializeValue(Object value, JsonGenerator gen, SerializationContext ctxt,
+                ValueSerializer<Object> ser)
+        {
+            if ((value != null) && !isNaturalTypeWithStdHandling(value.getClass(), ser)) {
+                ser.serializeWithType(value, gen, ctxt, this);
+                return;
+            }
+            WritableTypeId id = writeTypePrefix(gen, ctxt, typeId(_forObject,
+                    (value == null) ? JsonToken.VALUE_NULL : JsonToken.VALUE_STRING));
+            if (value == null) {
+                ctxt.defaultSerializeNullValue(gen);
+            } else {
+                ser.serialize(value, gen, ctxt);
+            }
+            writeTypeSuffix(gen, ctxt, id);
         }
 
         @Override
