@@ -1,0 +1,59 @@
+name: Verify jsonvalue-6691
+on:
+  push:
+    branches: [ci/jsonvalue-6691-v2-521dc0e15]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'wozhenbang2004/jackson-databind'
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['17', '21', '25']
+        os: [ubuntu-24.04]
+        include:
+          - os: windows-latest
+            java: '17'
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 521dc0e1525c1cdd4f9ef5bdbca8a7cfcdc0d67b
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify revision
+        run: |
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = "521dc0e1525c1cdd4f9ef5bdbca8a7cfcdc0d67b"
+          test "$(git rev-parse HEAD^)" = "a50af8a28be0bb2e425a4c859812c8bcc93a1379"
+          git diff --check a50af8a28be0bb2e425a4c859812c8bcc93a1379 HEAD
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - name: Verify
+        if: runner.os == 'Linux'
+        run: ./mvnw -B -ff -ntp verify
+      - name: Windows tests
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./mvnw.cmd -B -ff -ntp test "-Djacoco.skip=true"
+      - name: Verify Android API compatibility
+        if: runner.os == 'Linux' && matrix.java == '17'
+        run: ./mvnw -B -q -ff -ntp -DskipTests animal-sniffer:check
+
+      - name: Confirm the custom serializer regression ran
+        if: always()
+        run: |
+          python - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          report=next(pathlib.Path("target/surefire-reports").glob("TEST-*JsonValueTypeId6691Test.xml"))
+          case=ET.parse(report).find(".//testcase[@name='optionalWithCustomStringSerializer']")
+          assert case is not None and not any(case.find(k) is not None for k in ("error","skipped","failure"))
+          print("Verified",case.attrib)
+          PY
