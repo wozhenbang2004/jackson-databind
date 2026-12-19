@@ -1,0 +1,48 @@
+name: Verify jsonvalue-6691
+on:
+  push:
+    branches: [ci/jsonvalue-6691-9e289933a]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'wozhenbang2004/jackson-databind'
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['17', '21', '25']
+        os: [ubuntu-24.04]
+        include:
+          - os: windows-latest
+            java: '17'
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 9e289933a32ebfe7152d2aadf3ec57762241b546
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify revision
+        run: |
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = "9e289933a32ebfe7152d2aadf3ec57762241b546"
+          test "$(git rev-parse HEAD^)" = "a50af8a28be0bb2e425a4c859812c8bcc93a1379"
+          git diff --check a50af8a28be0bb2e425a4c859812c8bcc93a1379 HEAD
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - name: Verify
+        if: runner.os == 'Linux'
+        run: ./mvnw -B -ff -ntp verify
+      - name: Windows tests
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./mvnw.cmd -B -ff -ntp test "-Djacoco.skip=true"
+      - name: Verify Android API compatibility
+        if: runner.os == 'Linux' && matrix.java == '17'
+        run: ./mvnw -B -q -ff -ntp -DskipTests animal-sniffer:check
