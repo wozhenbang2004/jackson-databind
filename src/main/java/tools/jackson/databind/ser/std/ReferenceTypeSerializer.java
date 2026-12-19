@@ -345,28 +345,14 @@ public abstract class ReferenceTypeSerializer<T>
         throws JacksonException
     {
         Object value = _getReferencedIfPresent(ref);
-        if (value == null) {
-            if (_unwrapper == null) {
-                ctxt.defaultSerializeNullValue(g);
-            }
+        if ((value == null) && (_unwrapper != null)) {
             return;
         }
-
-        // 19-Apr-2016, tatu: In order to basically "skip" the whole wrapper level
-        //    (which is what non-polymorphic serialization does too), we will need
-        //    to simply delegate call, I think, and NOT try to use it here.
-
-        // Otherwise apply type-prefix/suffix, then std serialize:
-        /*
-        typeSer.writeTypePrefixForScalar(ref, g);
-        serialize(ref, g, ctxt);
-        typeSer.writeTypeSuffixForScalar(ref, g);
-        */
         ValueSerializer<Object> ser = _valueSerializer;
-        if (ser == null) {
+        if ((ser == null) && (value != null)) {
             ser = _findCachedSerializer(ctxt, value.getClass());
         }
-        ser.serializeWithType(value, g, ctxt, typeSer);
+        _serializeTypedValue(value, g, ctxt, typeSer, ser);
     }
 
     /*

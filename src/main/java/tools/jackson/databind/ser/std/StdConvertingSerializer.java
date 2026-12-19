@@ -216,19 +216,12 @@ public class StdConvertingSerializer
             TypeSerializer typeSer)
         throws JacksonException
     {
-        // 03-Oct-2012, tatu: This is actually unlikely to work ok... but for now,
-        //    let's give it a chance?
         Object delegateValue = convertValue(ctxt, value);
-        // consider null (to be consistent with serialize method above)
-        if (delegateValue == null) {
-            ctxt.defaultSerializeNullValue(gen);
-            return;
-        }
         ValueSerializer<Object> ser = _delegateSerializer;
-        if (ser == null) {
+        if ((ser == null) && (delegateValue != null)) {
             ser = _findSerializer(delegateValue, ctxt);
         }
-        ser.serializeWithType(delegateValue, gen, ctxt, typeSer);
+        _serializeTypedValue(delegateValue, gen, ctxt, typeSer, ser);
     }
 
     @Override

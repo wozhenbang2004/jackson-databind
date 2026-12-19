@@ -975,6 +975,9 @@ Kayokoi (@wozhenbang2004)
   [3.4.0]
  * Implemented #6177: Add `DeserializationFeature.FAIL_ON_DUPLICATE_SET_ELEMENTS`
   [3.4.0]
+ * Fixed #6691: Missing type id for `@JsonValue` returning a reference or
+   converted scalar
+  [3.4.0]
 
 Okan Tiktas (@OKAN-SOFTWARE)
  * Fixed #6357: `BeanDeserializer` and `BuilderBasedDeserializer` silently stop on

@@ -117,6 +117,12 @@ public final class BooleanSerializer
                 TypeSerializer typeSer)
             throws JacksonException
         {
+            // [databind#6691]: With @JsonValue the id identifies the enclosing object,
+            // so the numeric representation can be preserved.
+            if (typeSer instanceof TypeSerializerForSurrogate) {
+                super.serializeWithType(value, g, provider, typeSer);
+                return;
+            }
             // 27-Mar-2017, tatu: Actually here we CANNOT serialize as number without type,
             //    since with natural types that would map to number, not boolean. So choice
             //    comes to between either add type id, or serialize as boolean. Choose
